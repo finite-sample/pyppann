@@ -24,11 +24,19 @@ jobs:
     env:
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
+      # annoy ships no Linux wheel and compiles with -march=native. setup-uv
+      # caches that build, and a runner with an older CPU then dies with
+      # SIGILL in AnnoyIndex.build (Dependabot #29, test (3.14)). These are
+      # annoy 1.17.3's own default flags without -march=native.
+      ANNOY_COMPILER_ARGS: -D_CRT_SECURE_NO_WARNINGS,-fpermissive,-O3,-ffast-math,-fno-associative-math,-DANNOYLIB_MULTITHREADED_BUILD,-std=c++14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: ${{ matrix.python }}
+          # uv keys a source build on the source, not on ANNOY_COMPILER_ARGS:
+          # without a new cache the native build cached earlier is restored.
+          cache-suffix: portable-annoy
       - run: uv sync --locked --extra dev
       - run: make ci
       - name: Test installed wheel
